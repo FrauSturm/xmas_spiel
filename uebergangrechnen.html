@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weihnachts-Rechenzauber – Plusrechnen mit Zehnerübergang</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Nunito & Inter for friendly, high-contrast classroom readability -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg-night-top: #091526;
+      --bg-night-mid: #102a43;
+      --bg-night-bot: #0c352d;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(165deg, var(--bg-night-top) 0%, var(--bg-night-mid) 52%, var(--bg-night-bot) 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-display {
+      font-family: 'Nunito', 'Inter', sans-serif;
+    }
+
+    /* Gentle falling snow canvas */
+    #snow-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Micro-animations */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
+      70% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .animate-pop-in {
+      animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.75)); transform: scale(1); }
+      50% { filter: drop-shadow(0 0 22px rgba(251, 191, 36, 1)); transform: scale(1.08); }
+    }
+    .star-glow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: pulseGlow 2.2s ease-in-out infinite;
+    }
+
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.45; }
+      50% { opacity: 1; }
+    }
+    .twinkle {
+      animation: twinkle 1.8s ease-in-out infinite;
+    }
+
+    @keyframes floatSoft {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .animate-float {
+      animation: floatSoft 3s ease-in-out infinite;
+    }
+
+    /* Gift-tag button polish */
+    .choice-btn {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    }
+    .choice-btn:hover:not(:disabled) {
+      transform: translateY(-3px);
+      box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.25);
+    }
+    .choice-btn:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+
+    /* Confetti particles */
+    .confetti-piece {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      pointer-events: none;
+      z-index: 60;
+      animation: confettiFall 2.4s ease-out forwards;
+    }
+    @keyframes confettiFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+    }
+  </style>
+</head>
+<body class="text-slate-900 antialiased lg:h-screen lg:overflow-y-auto">
+
+  <!-- Animated Falling Snowflakes -->
+  <canvas id="snow-canvas" aria-hidden="true"></canvas>
+
+  <!-- Main App Shell (Fixed to viewport height on widescreen, scrollable fallback on small screens) -->
+  <div class="relative z-10 flex flex-col min-h-screen lg:h-screen max-w-[1600px] mx-auto px-3 sm:px-5 lg:px-6 py-2.5 lg:py-3">
+
+    <!-- Top Navigation & Classroom Controls Bar -->
+    <header class="shrink-0 bg-slate-900/75 backdrop-blur-md border border-white/15 rounded-2xl px-3 sm:px-5 py-2 shadow-xl mb-3 flex flex-wrap items-center justify-between gap-2 text-white">
+      <!-- Brand + Mode Badge -->
+      <div class="flex items-center gap-2.5">
+        <span class="text-2xl sm:text-3xl" aria-hidden="true">🎄</span>
+        <div>
+          <h1 class="font-display font-black text-base sm:text-xl tracking-tight text-amber-300 leading-tight">
+            Weihnachts-Rechenzauber
+          </h1>
+          <div id="mode-badge" class="text-xs font-semibold text-emerald-300 flex items-center gap-1.5">
+            <span>Modus: Gemeinsam (Klasse)</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Group -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Level Selector -->
+        <label class="sr-only" for="level-select">Schwierigkeitsstufe</label>
+        <select id="level-select" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-white/20 focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer">
+          <option value="1">Einfach (bis 20)</option>
+          <option value="2">Mittel (bis 100 leicht)</option>
+          <option value="3">Profi (bis 100 stark)</option>
+        </select>
+
+        <!-- Sound Toggle -->
+        <button id="sound-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-white/20 transition cursor-pointer" title="Ton ein/aus" aria-label="Ton umschalten">
+          🔊
+        </button>
+
+        <!-- Fullscreen Toggle -->
+        <button id="fullscreen-btn" type="button" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold rounded-xl px-3 py-2 border border-white/20 transition cursor-pointer hidden sm:inline-flex" title="Vollbildmodus" aria-label="Vollbildmodus umschalten">
+          ⛶
+        </button>
+
+        <!-- Menu / Restart Button -->
+        <button id="menu-btn" type="button" class="bg-red-600 hover:bg-red-500 text-white text-xs sm:text-sm font-bold rounded-xl px-3 py-2 shadow transition cursor-pointer">
+          Menü
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Interactive Workspace -->
+    <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-5 items-stretch">
+
+      <!-- LEFT / PRIMARY COLUMN: Math Task & Input -->
+      <section class="lg:col-span-7 min-h-0 flex flex-col justify-between bg-white/95 backdrop-blur rounded-3xl shadow-2xl border-2 border-amber-300/60 p-4 lg:p-5">
+
+        <!-- Team-Duell Turn Banner (Visible only in Duel Mode) -->
+        <div id="duel-turn-banner" class="hidden shrink-0 mb-2.5 rounded-2xl px-4 py-2 flex items-center justify-between font-display font-extrabold text-base sm:text-lg shadow-sm border-2 transition-colors">
+          <div class="flex items-center gap-2.5">
+            <span id="duel-turn-emoji" class="text-2xl">🦌</span>
+            <span id="duel-turn-text">Team Rentier ist dran!</span>
+          </div>
+          <span id="duel-target-info" class="text-xs sm:text-sm font-bold opacity-85">Ziel: 8 Punkte</span>
+        </div>
+
+        <!-- Cooperative Progress Header (Visible only in Coop Mode) -->
+        <div id="coop-header" class="shrink-0 mb-2.5 flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-2">
+          <div class="flex items-center gap-2 text-emerald-900 font-bold text-sm sm:text-base">
+            <span>✨</span>
+            <span>Gemeinsam den Weihnachtsbaum schmücken!</span>
+          </div>
+          <span id="coop-counter" class="font-display font-black text-emerald-700 text-base sm:text-lg bg-white px-3 py-0.5 rounded-xl border border-emerald-200 shadow-sm">
+            0 / 10
+          </span>
+        </div>
+
+        <!-- Equation Display Card -->
+        <div id="equation-box" class="shrink-0 bg-slate-50 border-2 border-slate-200 rounded-3xl py-3.5 sm:py-4 xl:py-6 px-4 text-center shadow-inner mb-2.5">
+          <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
+            Plusrechnen mit Zehnerübergang
+          </div>
+          <div class="font-display font-black text-4xl sm:text-5xl xl:text-6xl text-slate-900 tracking-wide flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
+            <span id="num-a" class="text-slate-900">28</span>
+            <span class="text-red-600">+</span>
+            <span id="num-b" class="text-slate-900">5</span>
+            <span class="text-slate-400">=</span>
+            <span id="answer-slot" class="inline-flex items-center justify-center min-w-[76px] sm:min-w-[100px] h-[54px] sm:h-[68px] px-3 rounded-2xl bg-amber-100 border-2 border-dashed border-amber-400 text-amber-700">
+              ?
+            </span>
+          </div>
+
+          <!-- Feedback Banner -->
+          <div id="feedback-msg" class="mt-2 min-h-[24px] font-bold text-sm sm:text-base transition-all" aria-live="polite"></div>
+        </div>
+
+        <!-- BOTTOM WORKSPACE: Rechenstrich (left on mistake) + Numpad (always visible & clickable on right) -->
+        <div class="mt-auto flex-1 min-h-0 flex flex-col md:flex-row items-center justify-center gap-3 lg:gap-4">
+          <!-- VISUAL TIP: Rechenstrich (Hidden initially, auto-revealed side-by-side after 1st wrong answer) -->
+          <div id="rechenstrich-box" class="hidden w-full md:flex-1 min-w-0 bg-amber-50 border-2 border-amber-300 rounded-2xl p-2.5 sm:p-3 shadow-sm animate-pop-in">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-extrabold uppercase tracking-wide text-amber-800 flex items-center gap-1.5">
+                <span>💡</span>
+                <span>Rechen-Tipp: Rechenstrich</span>
+              </span>
+            </div>
+            <svg id="rechenstrich-svg" viewBox="0 0 460 120" class="w-full h-auto max-h-[115px] xl:max-h-[135px]" role="img" aria-label="Rechenstrich als Hilfestellung"></svg>
+            <p id="rechenstrich-text" class="text-center text-xs sm:text-sm font-bold text-amber-900 mt-1 leading-snug"></p>
+          </div>
+
+          <!-- INPUT AREA: Touch-Friendly Numpad (Always visible and clickable) -->
+          <div id="numpad-container" class="w-full max-w-xs md:w-[255px] xl:w-[295px] shrink-0 mx-auto md:mx-0">
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-digit="1" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">1</button>
+              <button type="button" data-digit="2" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">2</button>
+              <button type="button" data-digit="3" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">3</button>
+              <button type="button" data-digit="4" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">4</button>
+              <button type="button" data-digit="5" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">5</button>
+              <button type="button" data-digit="6" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">6</button>
+              <button type="button" data-digit="7" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">7</button>
+              <button type="button" data-digit="8" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">8</button>
+              <button type="button" data-digit="9" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">9</button>
+              <button type="button" id="numpad-backspace" class="bg-red-100 hover:bg-red-200 active:bg-red-300 text-red-800 font-display font-extrabold text-xl sm:text-2xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-red-300 shadow-sm cursor-pointer" aria-label="Löschen">⌫</button>
+              <button type="button" data-digit="0" class="numpad-key bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-900 font-display font-black text-xl sm:text-2xl xl:text-3xl py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-slate-300 shadow-sm cursor-pointer">0</button>
+              <button type="button" id="numpad-submit" class="bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-display font-extrabold text-xs sm:text-sm xl:text-base whitespace-nowrap px-1 py-2 sm:py-2.5 xl:py-3 rounded-2xl border-2 border-emerald-700 shadow-md cursor-pointer">Prüfen ✓</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Festive Visual Progress (Christmas Tree OR Sleigh Race) -->
+      <aside class="lg:col-span-5 min-h-0 bg-slate-900/65 backdrop-blur-md rounded-3xl border border-white/15 shadow-2xl p-4 lg:p-5 flex flex-col justify-between text-white overflow-hidden">
+
+        <!-- VIEW A: Cooperative SVG Christmas Tree -->
+        <div id="coop-visual" class="flex-1 min-h-0 flex flex-col items-center justify-between">
+          <div class="text-center shrink-0 mb-1">
+            <h2 class="font-display font-black text-lg sm:text-xl xl:text-2xl text-amber-300">Unser Klassen-Weihnachtsbaum</h2>
+            <p class="text-xs sm:text-sm text-slate-300">Jede richtige Antwort hängt einen neuen Schmuck auf!</p>
+          </div>
+
+          <!-- Large Crafted SVG Christmas Tree (Auto-scales to fit viewport height without scrolling) -->
+          <div class="w-full flex-1 min-h-0 flex items-center justify-center my-1 overflow-hidden">
+            <svg id="christmas-tree-svg" viewBox="0 0 320 400" class="h-full w-auto max-w-full max-h-[52vh] lg:max-h-full drop-shadow-2xl" role="img" aria-label="Weihnachtsbaum mit Schmuck">
+              <defs>
+                <radialGradient id="treeGlow" cx="50%" cy="45%" r="55%">
+                  <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.22" />
+                  <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+                </radialGradient>
+                <linearGradient id="pineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#15803d" />
+                  <stop offset="55%" stop-color="#166534" />
+                  <stop offset="100%" stop-color="#064e3b" />
+                </linearGradient>
+                <linearGradient id="trunkGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#78350f" />
+                  <stop offset="50%" stop-color="#92400e" />
+                  <stop offset="100%" stop-color="#451a03" />
+                </linearGradient>
+              </defs>
+
+              <!-- Warm background halo -->
+              <circle cx="160" cy="200" r="150" fill="url(#treeGlow)" />
+
+              <!-- Snow mound -->
+              <ellipse cx="160" cy="378" rx="125" ry="18" fill="#e2e8f0" opacity="0.92" />
+
+              <!-- Tree Trunk -->
+              <rect x="140" y="328" width="40" height="48" rx="6" fill="url(#trunkGrad)" />
+
+              <!-- Tree Tiers (Bottom to Top) -->
+              <polygon points="160,178 46,336 274,336" fill="url(#pineGrad)" stroke="#14532d" stroke-width="2" stroke-linejoin="round" />
+              <polygon points="160,118 68,256 252,256" fill="url(#pineGrad)" stroke="#14532d" stroke-width="2" stroke-linejoin="round" />
+              <polygon points="160,64 94,176 226,176" fill="url(#pineGrad)" stroke="#14532d" stroke-width="2" stroke-linejoin="round" />
+
+              <!-- Subtle Garland Lines -->
+              <path d="M 104 166 Q 160 190 216 166" fill="none" stroke="#fde68a" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.55" />
+              <path d="M 80 244 Q 160 274 240 244" fill="none" stroke="#fde68a" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.55" />
+              <path d="M 60 322 Q 160 352 260 322" fill="none" stroke="#fde68a" stroke-width="2.5" stroke-dasharray="5 5" opacity="0.55" />
+
+              <!-- Top Star (Dims until 10th task is solved) -->
+              <g id="tree-top-star" opacity="0.28">
+                <polygon points="160,24 168,46 192,46 173,60 180,82 160,68 140,82 147,60 128,46 152,46" fill="#fbbf24" stroke="#fef08a" stroke-width="2" />
+              </g>
+
+              <!-- Dynamic Ornaments Layer -->
+              <g id="ornaments-layer"></g>
+            </svg>
+          </div>
+
+          <!-- Progress Dots -->
+          <div id="coop-dots" class="shrink-0 flex items-center justify-center gap-2 mt-1.5" aria-label="Fortschritt">
+            <!-- 10 dots rendered by JS -->
+          </div>
+        </div>
+
+        <!-- VIEW B: Team-Duell Sleigh Race -->
+        <div id="duel-visual" class="hidden flex-1 min-h-0 flex flex-col justify-between">
+          <div class="text-center mb-2 shrink-0">
+            <h2 class="font-display font-black text-lg sm:text-xl xl:text-2xl text-amber-300">Schlitten-Wettrennen</h2>
+            <p class="text-xs sm:text-sm text-slate-300">Welches Team erreicht zuerst den Weihnachtsbaum?</p>
+          </div>
+
+          <!-- Scoreboard Cards -->
+          <div class="grid grid-cols-2 gap-3 mb-4">
+            <div id="card-team-0" class="rounded-2xl p-3 bg-red-950/70 border-2 border-red-400 text-center transition-all">
+              <div class="text-3xl mb-1">🦌</div>
+              <div class="font-display font-extrabold text-sm sm:text-base text-red-200">Team Rentier</div>
+              <div id="score-team-0" class="font-display font-black text-3xl sm:text-4xl text-white mt-1">0</div>
+            </div>
+            <div id="card-team-1" class="rounded-2xl p-3 bg-sky-950/70 border-2 border-sky-400/40 text-center transition-all">
+              <div class="text-3xl mb-1">⛄</div>
+              <div class="font-display font-extrabold text-sm sm:text-base text-sky-200">Team Schneemann</div>
+              <div id="score-team-1" class="font-display font-black text-3xl sm:text-4xl text-white mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Two Animated Sleigh Progress Tracks -->
+          <div class="space-y-5 my-auto bg-slate-950/50 rounded-2xl p-4 border border-white/10">
+            <!-- Track 1: Team Rentier -->
+            <div>
+              <div class="flex justify-between text-xs font-bold text-red-200 mb-1.5">
+                <span>🦌 Team Rentier</span>
+                <span>🎄 Ziel</span>
+              </div>
+              <div class="relative h-12 bg-slate-800/90 rounded-full border border-red-400/30 flex items-center px-3 overflow-hidden">
+                <div id="bar-team-0" class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-red-600/70 to-amber-500/70 rounded-full transition-all duration-500" style="width: 8%;"></div>
+                <div id="sleigh-team-0" class="relative z-10 text-2xl sm:text-3xl transition-all duration-500" style="margin-left: 0%;">🛷</div>
+                <div class="ml-auto relative z-10 text-xl">🎄</div>
+              </div>
+            </div>
+
+            <!-- Track 2: Team Schneemann -->
+            <div>
+              <div class="flex justify-between text-xs font-bold text-sky-200 mb-1.5">
+                <span>⛄ Team Schneemann</span>
+                <span>🎄 Ziel</span>
+              </div>
+              <div class="relative h-12 bg-slate-800/90 rounded-full border border-sky-400/30 flex items-center px-3 overflow-hidden">
+                <div id="bar-team-1" class="absolute left-0 top-0 bottom-0 bg-gradient-to-r from-sky-600/70 to-emerald-400/70 rounded-full transition-all duration-500" style="width: 8%;"></div>
+                <div id="sleigh-team-1" class="relative z-10 text-2xl sm:text-3xl transition-all duration-500" style="margin-left: 0%;">🛷</div>
+                <div class="ml-auto relative z-10 text-xl">🎄</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 text-center text-xs sm:text-sm text-slate-300 bg-white/5 rounded-xl py-2 px-3">
+            Beide Teams wechseln sich nach jeder gelösten Aufgabe ab.
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- START OVERLAY MODAL -->
+  <div id="start-modal" class="fixed inset-0 z-40 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[94vh] overflow-y-auto p-5 sm:p-7 shadow-2xl border-4 border-amber-300 text-center">
+      <div class="text-4xl sm:text-5xl mb-1.5 animate-float">🎄✨</div>
+      <h2 class="font-display font-black text-2xl sm:text-3xl text-slate-900 mb-1.5">
+        Weihnachts-Rechenzauber
+      </h2>
+      <p class="text-slate-600 font-medium text-sm sm:text-base mb-4">
+        Übt gemeinsam das <strong>Plusrechnen mit Zehnerübergang</strong>! Wählt euren Spielmodus und die passende Stufe.
+      </p>
+
+      <!-- Level Selection Pills -->
+      <div class="mb-4">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">1. Stufe wählen (nur Plusaufgaben mit Übergang)</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5" id="start-level-group">
+          <button type="button" data-level="1" class="start-level-btn bg-amber-100 border-2 border-amber-500 text-amber-950 font-bold py-2.5 px-3 rounded-2xl text-sm transition cursor-pointer">
+            ⭐ Einfach (bis 20)<br><span class="text-xs font-normal opacity-80">z. B. 8 + 5</span>
+          </button>
+          <button type="button" data-level="2" class="start-level-btn bg-slate-100 border-2 border-slate-200 text-slate-700 font-bold py-2.5 px-3 rounded-2xl text-sm transition cursor-pointer">
+            ⭐⭐ Mittel (bis 100 leicht)<br><span class="text-xs font-normal opacity-80">z. B. 28 + 5</span>
+          </button>
+          <button type="button" data-level="3" class="start-level-btn bg-slate-100 border-2 border-slate-200 text-slate-700 font-bold py-2.5 px-3 rounded-2xl text-sm transition cursor-pointer">
+            ⭐⭐⭐ Profi (bis 100 stark)<br><span class="text-xs font-normal opacity-80">z. B. 37 + 25</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode Selection Cards -->
+      <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2">2. Spielmodus starten</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <button id="start-coop-btn" type="button" class="group bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl p-5 text-left shadow-lg transition transform hover:-translate-y-1 cursor-pointer">
+          <div class="text-3xl mb-2">🎄</div>
+          <div class="font-display font-black text-xl mb-1">Gemeinsam (Klasse)</div>
+          <p class="text-emerald-100 text-sm leading-snug">
+            Löst zusammen 10 Aufgaben und schmückt den grossen Weihnachtsbaum bis der Stern leuchtet!
+          </p>
+        </button>
+
+        <button id="start-duel-btn" type="button" class="group bg-red-600 hover:bg-red-500 text-white rounded-2xl p-5 text-left shadow-lg transition transform hover:-translate-y-1 cursor-pointer">
+          <div class="text-3xl mb-2">🦌 vs. ⛄</div>
+          <div class="font-display font-black text-xl mb-1">Team-Duell</div>
+          <p class="text-red-100 text-sm leading-snug">
+            Team Rentier gegen Team Schneemann: Wer erreicht zuerst 8 Punkte im Schlitten-Rennen?
+          </p>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- END / CELEBRATION MODAL -->
+  <div id="end-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border-4 border-amber-400 text-center">
+      <div id="end-emoji" class="text-6xl mb-3 animate-pop-in">🌟🎄🌟</div>
+      <h2 id="end-title" class="font-display font-black text-3xl text-slate-900 mb-2">
+        Wunderbar gemacht!
+      </h2>
+      <p id="end-subtitle" class="text-slate-600 font-medium text-base sm:text-lg mb-5">
+        Die ganze Klasse hat den Weihnachtsbaum zum Leuchten gebracht!
+      </p>
+
+      <div id="end-stats" class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-6 font-bold text-amber-950 text-base">
+        Gelöste Aufgaben: 10
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="play-again-btn" type="button" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-display font-extrabold text-lg py-3 px-5 rounded-2xl shadow-md transition cursor-pointer">
+          Nochmals spielen
+        </button>
+        <button id="back-to-menu-btn" type="button" class="flex-1 bg-slate-200 hover:bg-slate-300 text-slate-800 font-display font-extrabold text-lg py-3 px-5 rounded-2xl transition cursor-pointer">
+          Modus / Stufe wechseln
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * WEIHNACHTS-RECHENZAUBER – Core Application Logic
+     * Swiss Standard German (ss instead of ß), strict Zehnerübergang generator,
+     * Web Audio API festive sounds, SVG tree & Rechenstrich renderer.
+     * =========================================================================
+     */
+
+    // --- 1. Application State ---
+    const state = {
+      mode: 'coop',          // 'coop' | 'duel'
+      level: 1,              // 1 | 2 | 3
+      soundEnabled: true,
+
+      // Current problem
+      a: 0,
+      b: 0,
+      answer: 0,
+      lastKey: '',
+      typedInput: '',
+      locked: false,
+      wrongAttempts: 0,
+
+      // Coop progress
+      coopGoal: 10,
+      coopSolved: 0,
+
+      // Duel progress
+      duelGoal: 8,
+      duelTurn: 0,           // 0 = Team Rentier, 1 = Team Schneemann
+      duelScores: [0, 0],
+      totalSolved: 0
+    };
+
+    // --- 2. DOM References ---
+    const el = {
+      modeBadge: document.getElementById('mode-badge'),
+      levelSelect: document.getElementById('level-select'),
+      soundBtn: document.getElementById('sound-btn'),
+      fullscreenBtn: document.getElementById('fullscreen-btn'),
+      menuBtn: document.getElementById('menu-btn'),
+// ... existing code ... -->
+    // Initialize on load
+    window.addEventListener('load', () => {
+      initSnow();
+      renderTreeOrnaments();
+    });
+  </script>
+</body>
+</html>
