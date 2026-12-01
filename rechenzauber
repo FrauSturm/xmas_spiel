@@ -55,11 +55,11 @@
 
     @keyframes popIn {
       0% { transform: scale(0.3) rotate(-12deg); opacity: 0; }
-      70% { transform: scale(1.18) rotate(4deg); opacity: 1; }
+      70% { transform: scale(1.12) rotate(3deg); opacity: 1; }
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
     .animate-pop-in {
-      animation: popIn 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      animation: popIn 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
 
     @keyframes pulseGlow {
@@ -88,16 +88,12 @@
       animation: floatSoft 3s ease-in-out infinite;
     }
 
-    /* Gift-tag button polish */
-    .choice-btn {
-      transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+    /* Numpad button polish */
+    .numpad-key {
+      transition: transform 0.1s ease, background-color 0.12s ease;
     }
-    .choice-btn:hover:not(:disabled) {
-      transform: translateY(-3px);
-      box-shadow: 0 10px 22px -6px rgba(15, 23, 42, 0.25);
-    }
-    .choice-btn:active:not(:disabled) {
-      transform: translateY(1px) scale(0.98);
+    .numpad-key:active {
+      transform: scale(0.96);
     }
 
     /* Confetti particles */
@@ -198,7 +194,7 @@
             Plusrechnen mit Zehnerübergang
           </div>
           <div class="font-display font-black text-4xl sm:text-5xl xl:text-6xl text-slate-900 tracking-wide flex items-center justify-center gap-3 sm:gap-4 flex-wrap">
-            <span id="num-a" class="text-slate-900">28</span>
+            <span id="num-a" class="text-slate-900">8</span>
             <span class="text-red-600">+</span>
             <span id="num-b" class="text-slate-900">5</span>
             <span class="text-slate-400">=</span>
@@ -485,11 +481,710 @@
       soundBtn: document.getElementById('sound-btn'),
       fullscreenBtn: document.getElementById('fullscreen-btn'),
       menuBtn: document.getElementById('menu-btn'),
-// ... existing code ... -->
+
+      duelTurnBanner: document.getElementById('duel-turn-banner'),
+      duelTurnEmoji: document.getElementById('duel-turn-emoji'),
+      duelTurnText: document.getElementById('duel-turn-text'),
+      duelTargetInfo: document.getElementById('duel-target-info'),
+
+      coopHeader: document.getElementById('coop-header'),
+      coopCounter: document.getElementById('coop-counter'),
+
+      equationBox: document.getElementById('equation-box'),
+      numA: document.getElementById('num-a'),
+      numB: document.getElementById('num-b'),
+      answerSlot: document.getElementById('answer-slot'),
+      feedbackMsg: document.getElementById('feedback-msg'),
+
+      rechenstrichBox: document.getElementById('rechenstrich-box'),
+      rechenstrichSvg: document.getElementById('rechenstrich-svg'),
+      rechenstrichText: document.getElementById('rechenstrich-text'),
+
+      numpadContainer: document.getElementById('numpad-container'),
+      numpadBackspace: document.getElementById('numpad-backspace'),
+      numpadSubmit: document.getElementById('numpad-submit'),
+
+      coopVisual: document.getElementById('coop-visual'),
+      ornamentsLayer: document.getElementById('ornaments-layer'),
+      treeTopStar: document.getElementById('tree-top-star'),
+      coopDots: document.getElementById('coop-dots'),
+
+      duelVisual: document.getElementById('duel-visual'),
+      cardTeam0: document.getElementById('card-team-0'),
+      cardTeam1: document.getElementById('card-team-1'),
+      scoreTeam0: document.getElementById('score-team-0'),
+      scoreTeam1: document.getElementById('score-team-1'),
+      barTeam0: document.getElementById('bar-team-0'),
+      barTeam1: document.getElementById('bar-team-1'),
+      sleighTeam0: document.getElementById('sleigh-team-0'),
+      sleighTeam1: document.getElementById('sleigh-team-1'),
+
+      startModal: document.getElementById('start-modal'),
+      startCoopBtn: document.getElementById('start-coop-btn'),
+      startDuelBtn: document.getElementById('start-duel-btn'),
+
+      endModal: document.getElementById('end-modal'),
+      endEmoji: document.getElementById('end-emoji'),
+      endTitle: document.getElementById('end-title'),
+      endSubtitle: document.getElementById('end-subtitle'),
+      endStats: document.getElementById('end-stats'),
+      playAgainBtn: document.getElementById('play-again-btn'),
+      backToMenuBtn: document.getElementById('back-to-menu-btn')
+    };
+
+    // --- 3. Web Audio Festive Sound Synthesizer (No external audio files) ---
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.16, type = 'sine', delay = 0, gainVal = 0.12) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        const now = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      } catch (e) {
+        // Ignore audio errors if blocked by browser autoplay policy
+      }
+    }
+
+    function playClickSound() {
+      playTone(520, 0.06, 'triangle', 0, 0.07);
+    }
+
+    function playSuccessSound() {
+      // Festive bell arpeggio (C5 - E5 - G5 - C6)
+      playTone(523.25, 0.18, 'sine', 0.00, 0.12);
+      playTone(659.25, 0.18, 'sine', 0.09, 0.12);
+      playTone(783.99, 0.20, 'sine', 0.18, 0.12);
+      playTone(1046.50, 0.38, 'triangle', 0.27, 0.14);
+    }
+
+    function playWrongSound() {
+      playTone(230, 0.16, 'triangle', 0.00, 0.10);
+      playTone(185, 0.24, 'triangle', 0.12, 0.10);
+    }
+
+    function playVictoryFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+      const times = [0.00, 0.12, 0.24, 0.38, 0.55, 0.70];
+      notes.forEach((n, idx) => {
+        playTone(n, idx === notes.length - 1 ? 0.55 : 0.2, 'triangle', times[idx], 0.15);
+      });
+    }
+
+    // --- 4. Strict Zehnerübergang Problem Generator (Addition Only) ---
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function generateAdditionWithCarry(level) {
+      let a = 8;
+      let b = 5;
+      let tries = 0;
+
+      while (tries < 200) {
+        tries++;
+        if (level === 1) {
+          // Einfach (bis 20): a in [2..9], b in [2..9], a + b > 10 (strict carry over 10)
+          a = randInt(2, 9);
+          b = randInt(2, 9);
+          if (a + b > 10 && a + b <= 18 && `${a}+${b}` !== state.lastKey) {
+            break;
+          }
+        } else if (level === 2) {
+          // Mittel (bis 100 leicht): two-digit a + single-digit b with Zehnerübergang
+          const tens = randInt(1, 8);
+          const onesA = randInt(2, 9);
+          a = tens * 10 + onesA;
+          b = randInt(2, 9);
+          if (onesA + b > 10 && a + b <= 98 && `${a}+${b}` !== state.lastKey) {
+            break;
+          }
+        } else {
+          // Profi (bis 100 stark): two-digit a + two-digit b with Zehnerübergang
+          const tensA = randInt(1, 7);
+          const onesA = randInt(3, 9);
+          const tensB = randInt(1, 6);
+          const onesB = randInt(2, 9);
+          a = tensA * 10 + onesA;
+          b = tensB * 10 + onesB;
+          if (onesA + onesB > 10 && a + b <= 99 && `${a}+${b}` !== state.lastKey) {
+            break;
+          }
+        }
+      }
+
+      state.a = a;
+      state.b = b;
+      state.answer = a + b;
+      state.lastKey = `${a}+${b}`;
+    }
+
+    // --- 5. Rechenstrich (Number Line Visual Hint – Revealed only after 1st mistake) ---
+    function renderRechenstrich() {
+      const a = state.a;
+      const b = state.b;
+      const onesA = a % 10;
+      const toNextTen = 10 - onesA;
+      const nextTen = a + toNextTen;
+      const remainder = b - toNextTen;
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+      el.rechenstrichSvg.innerHTML = '';
+
+      function createSvgEl(tag, attrs) {
+        const node = document.createElementNS(svgNS, tag);
+        Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+        return node;
+      }
+
+      // Base horizontal line
+      el.rechenstrichSvg.appendChild(
+        createSvgEl('line', {
+          x1: 36, y1: 86, x2: 424, y2: 86,
+          stroke: '#92400e', 'stroke-width': 3.5, 'stroke-linecap': 'round'
+        })
+      );
+
+      // Tick positions: Start (x=65), Next Ten (x=235), Target (x=395)
+      const points = [
+        { x: 65, label: String(a), color: '#0f172a', highlight: false },
+        { x: 235, label: String(nextTen), color: '#b45309', highlight: true },
+        { x: 395, label: '?', color: '#059669', highlight: false }
+      ];
+
+      // Jump 1 Arc: a -> nextTen (+toNextTen)
+      el.rechenstrichSvg.appendChild(
+        createSvgEl('path', {
+          d: 'M 65 82 Q 150 22 235 82',
+          fill: 'none', stroke: '#d97706', 'stroke-width': 3, 'stroke-linecap': 'round'
+        })
+      );
+      const jump1Badge = createSvgEl('text', {
+        x: 150, y: 36, 'text-anchor': 'middle',
+        fill: '#b45309', 'font-size': '15', 'font-weight': '800'
+      });
+      jump1Badge.textContent = `+${toNextTen}`;
+      el.rechenstrichSvg.appendChild(jump1Badge);
+
+      // Jump 2 Arc: nextTen -> ? (+remainder)
+      el.rechenstrichSvg.appendChild(
+        createSvgEl('path', {
+          d: 'M 235 82 Q 315 22 395 82',
+          fill: 'none', stroke: '#059669', 'stroke-width': 3, 'stroke-linecap': 'round', 'stroke-dasharray': '6 4'
+        })
+      );
+      const jump2Badge = createSvgEl('text', {
+        x: 315, y: 36, 'text-anchor': 'middle',
+        fill: '#047857', 'font-size': '15', 'font-weight': '800'
+      });
+      jump2Badge.textContent = `+${remainder}`;
+      el.rechenstrichSvg.appendChild(jump2Badge);
+
+      // Ticks & Labels
+      points.forEach((pt) => {
+        el.rechenstrichSvg.appendChild(
+          createSvgEl('circle', {
+            cx: pt.x, cy: 86, r: pt.highlight ? 6.5 : 5.5,
+            fill: pt.color
+          })
+        );
+        const txt = createSvgEl('text', {
+          x: pt.x, y: 112, 'text-anchor': 'middle',
+          fill: pt.color, 'font-size': '17', 'font-weight': '900'
+        });
+        txt.textContent = pt.label;
+        el.rechenstrichSvg.appendChild(txt);
+      });
+
+      el.rechenstrichText.textContent =
+        `Tipp: Zerlege ${b} in ${toNextTen} + ${remainder}. Erst ${a} + ${toNextTen} = ${nextTen}, dann ${nextTen} + ${remainder} = ?`;
+    }
+
+    // --- 6. Christmas Tree & Progress Rendering ---
+    const ORNAMENT_POSITIONS = [
+      { x: 160, y: 295, color: '#ef4444', type: 'bauble' },
+      { x: 112, y: 308, color: '#fbbf24', type: 'bauble' },
+      { x: 208, y: 308, color: '#38bdf8', type: 'bauble' },
+      { x: 138, y: 252, color: '#f472b6', type: 'bauble' },
+      { x: 185, y: 248, color: '#a78bfa', type: 'bauble' },
+      { x: 96,  y: 232, color: '#fb923c', type: 'bauble' },
+      { x: 224, y: 232, color: '#ef4444', type: 'bauble' },
+      { x: 160, y: 192, color: '#fbbf24', type: 'bauble' },
+      { x: 126, y: 152, color: '#38bdf8', type: 'bauble' },
+      { x: 192, y: 152, color: '#f43f5e', type: 'bauble' }
+    ];
+
+    function renderTreeOrnaments(animateLatest = false) {
+      const svgNS = 'http://www.w3.org/2000/svg';
+      el.ornamentsLayer.innerHTML = '';
+
+      for (let i = 0; i < state.coopSolved && i < ORNAMENT_POSITIONS.length; i++) {
+        const pos = ORNAMENT_POSITIONS[i];
+        const g = document.createElementNS(svgNS, 'g');
+        if (animateLatest && i === state.coopSolved - 1) {
+          g.setAttribute('class', 'animate-pop-in');
+          g.style.transformOrigin = `${pos.x}px ${pos.y}px`;
+        }
+
+        // Cap
+        const cap = document.createElementNS(svgNS, 'rect');
+        cap.setAttribute('x', pos.x - 3);
+        cap.setAttribute('y', pos.y - 13);
+        cap.setAttribute('width', 6);
+        cap.setAttribute('height', 4);
+        cap.setAttribute('rx', 1);
+        cap.setAttribute('fill', '#fde68a');
+        g.appendChild(cap);
+
+        // Bauble circle
+        const circle = document.createElementNS(svgNS, 'circle');
+        circle.setAttribute('cx', pos.x);
+        circle.setAttribute('cy', pos.y);
+        circle.setAttribute('r', 10.5);
+        circle.setAttribute('fill', pos.color);
+        circle.setAttribute('stroke', '#ffffff');
+        circle.setAttribute('stroke-width', '1.5');
+        g.appendChild(circle);
+
+        // Specular highlight
+        const shine = document.createElementNS(svgNS, 'circle');
+        shine.setAttribute('cx', pos.x - 3.5);
+        shine.setAttribute('cy', pos.y - 3.5);
+        shine.setAttribute('r', 2.6);
+        shine.setAttribute('fill', '#ffffff');
+        shine.setAttribute('opacity', '0.75');
+        g.appendChild(shine);
+
+        el.ornamentsLayer.appendChild(g);
+      }
+
+      // Top Star glows brightly when all 10 tasks are solved
+      if (state.coopSolved >= state.coopGoal) {
+        el.treeTopStar.setAttribute('opacity', '1');
+        el.treeTopStar.classList.add('star-glow');
+      } else {
+        el.treeTopStar.setAttribute('opacity', '0.28');
+        el.treeTopStar.classList.remove('star-glow');
+      }
+
+      // Update Coop Counter & Progress Dots
+      el.coopCounter.textContent = `${state.coopSolved} / ${state.coopGoal}`;
+      el.coopDots.innerHTML = '';
+      for (let i = 0; i < state.coopGoal; i++) {
+        const dot = document.createElement('span');
+        const filled = i < state.coopSolved;
+        dot.className = filled
+          ? 'w-3 h-3 sm:w-3.5 sm:h-3.5 rounded-full bg-amber-400 shadow-sm scale-110 transition-all'
+          : 'w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-white/25 transition-all';
+        el.coopDots.appendChild(dot);
+      }
+    }
+
+    function updateDuelUI() {
+      el.scoreTeam0.textContent = String(state.duelScores[0]);
+      el.scoreTeam1.textContent = String(state.duelScores[1]);
+
+      const pct0 = Math.min(100, Math.round((state.duelScores[0] / state.duelGoal) * 100));
+      const pct1 = Math.min(100, Math.round((state.duelScores[1] / state.duelGoal) * 100));
+
+      el.barTeam0.style.width = `${Math.max(8, pct0)}%`;
+      el.barTeam1.style.width = `${Math.max(8, pct1)}%`;
+
+      // Move sleigh across track (0% to ~78% margin-left so it stops right at the tree)
+      el.sleighTeam0.style.marginLeft = `${Math.round(pct0 * 0.76)}%`;
+      el.sleighTeam1.style.marginLeft = `${Math.round(pct1 * 0.76)}%`;
+
+      if (state.duelTurn === 0) {
+        el.duelTurnBanner.className =
+          'shrink-0 mb-2.5 rounded-2xl px-4 py-2 flex items-center justify-between font-display font-extrabold text-base sm:text-lg shadow-sm border-2 bg-red-50 border-red-400 text-red-900 transition-colors';
+        el.duelTurnEmoji.textContent = '🦌';
+        el.duelTurnText.textContent = 'Team Rentier ist dran!';
+        el.cardTeam0.className = 'rounded-2xl p-3 bg-red-900/90 border-2 border-amber-300 text-center shadow-lg scale-[1.02] transition-all';
+        el.cardTeam1.className = 'rounded-2xl p-3 bg-sky-950/60 border-2 border-sky-400/30 text-center opacity-75 transition-all';
+      } else {
+        el.duelTurnBanner.className =
+          'shrink-0 mb-2.5 rounded-2xl px-4 py-2 flex items-center justify-between font-display font-extrabold text-base sm:text-lg shadow-sm border-2 bg-sky-50 border-sky-400 text-sky-900 transition-colors';
+        el.duelTurnEmoji.textContent = '⛄';
+        el.duelTurnText.textContent = 'Team Schneemann ist dran!';
+        el.cardTeam1.className = 'rounded-2xl p-3 bg-sky-900/90 border-2 border-amber-300 text-center shadow-lg scale-[1.02] transition-all';
+        el.cardTeam0.className = 'rounded-2xl p-3 bg-red-950/60 border-2 border-red-400/30 text-center opacity-75 transition-all';
+      }
+    }
+
+    // --- 7. Problem Rendering & User Input Handling ---
+    function updateAnswerSlotDisplay() {
+      if (state.typedInput.length === 0) {
+        el.answerSlot.textContent = '?';
+        el.answerSlot.className =
+          'inline-flex items-center justify-center min-w-[76px] sm:min-w-[100px] h-[54px] sm:h-[68px] px-3 rounded-2xl bg-amber-100 border-2 border-dashed border-amber-400 text-amber-700';
+      } else {
+        el.answerSlot.textContent = state.typedInput;
+        el.answerSlot.className =
+          'inline-flex items-center justify-center min-w-[76px] sm:min-w-[100px] h-[54px] sm:h-[68px] px-3 rounded-2xl bg-amber-200 border-2 border-amber-500 text-slate-900 shadow-inner';
+      }
+    }
+
+    function nextProblem() {
+      state.locked = false;
+      state.typedInput = '';
+      state.wrongAttempts = 0;
+
+      // Always hide Rechenstrich at the start of a new problem
+      el.rechenstrichBox.classList.add('hidden');
+
+      generateAdditionWithCarry(state.level);
+      el.numA.textContent = String(state.a);
+      el.numB.textContent = String(state.b);
+      el.feedbackMsg.textContent = '';
+      el.feedbackMsg.className = 'mt-2 min-h-[24px] font-bold text-sm sm:text-base transition-all';
+      updateAnswerSlotDisplay();
+    }
+
+    function handleDigitInput(digit) {
+      if (state.locked) return;
+      if (state.typedInput.length >= 3) return;
+      playClickSound();
+      if (state.typedInput === '0') {
+        state.typedInput = digit;
+      } else {
+        state.typedInput += digit;
+      }
+      updateAnswerSlotDisplay();
+    }
+
+    function handleBackspace() {
+      if (state.locked) return;
+      if (state.typedInput.length === 0) return;
+      playClickSound();
+      state.typedInput = state.typedInput.slice(0, -1);
+      updateAnswerSlotDisplay();
+    }
+
+    function checkTypedAnswer() {
+      if (state.locked) return;
+      if (state.typedInput.length === 0) {
+        el.feedbackMsg.textContent = 'Bitte gib zuerst eine Zahl ein!';
+        el.feedbackMsg.className = 'mt-2 min-h-[24px] font-bold text-sm sm:text-base text-amber-700';
+        return;
+      }
+
+      const guess = parseInt(state.typedInput, 10);
+      if (guess === state.answer) {
+        // CORRECT ANSWER
+        state.locked = true;
+        playSuccessSound();
+
+        el.answerSlot.textContent = String(state.answer);
+        el.answerSlot.className =
+          'inline-flex items-center justify-center min-w-[76px] sm:min-w-[100px] h-[54px] sm:h-[68px] px-3 rounded-2xl bg-emerald-500 border-2 border-emerald-600 text-white shadow-md animate-pop-in';
+
+        const praises = [
+          'Super gerechnet! ✨',
+          'Goldrichtig! 🎄',
+          'Klasse gemacht! ⭐',
+          'Wunderbar! 🦌',
+          'Perfekter Zehnerübergang! 🌟'
+        ];
+        el.feedbackMsg.textContent = praises[Math.floor(Math.random() * praises.length)];
+        el.feedbackMsg.className = 'mt-2 min-h-[24px] font-extrabold text-sm sm:text-base text-emerald-700';
+
+        state.totalSolved++;
+
+        if (state.mode === 'coop') {
+          state.coopSolved++;
+          renderTreeOrnaments(true);
+
+          if (state.coopSolved >= state.coopGoal) {
+            setTimeout(() => showEndCelebration(), 950);
+          } else {
+            setTimeout(() => nextProblem(), 1050);
+          }
+        } else {
+          state.duelScores[state.duelTurn]++;
+          updateDuelUI();
+
+          if (state.duelScores[state.duelTurn] >= state.duelGoal) {
+            setTimeout(() => showEndCelebration(), 950);
+          } else {
+            state.duelTurn = state.duelTurn === 0 ? 1 : 0;
+            setTimeout(() => {
+              updateDuelUI();
+              nextProblem();
+            }, 1050);
+          }
+        }
+      } else {
+        // WRONG ANSWER -> Shake, show encouraging message, reveal Rechenstrich after 1st mistake
+        state.wrongAttempts++;
+        playWrongSound();
+
+        el.equationBox.classList.remove('animate-shake');
+        void el.equationBox.offsetWidth; // trigger reflow
+        el.equationBox.classList.add('animate-shake');
+
+        el.answerSlot.className =
+          'inline-flex items-center justify-center min-w-[76px] sm:min-w-[100px] h-[54px] sm:h-[68px] px-3 rounded-2xl bg-red-100 border-2 border-red-500 text-red-700';
+
+        if (state.wrongAttempts === 1) {
+          el.feedbackMsg.textContent = `Fast! ${guess} stimmt noch nicht – schau dir den Rechenstrich-Tipp an!`;
+          renderRechenstrich();
+          el.rechenstrichBox.classList.remove('hidden');
+        } else {
+          el.feedbackMsg.textContent = `${guess} ist noch nicht richtig – probiert es nochmals!`;
+        }
+        el.feedbackMsg.className = 'mt-2 min-h-[24px] font-bold text-sm sm:text-base text-red-600';
+
+        // Clear wrong input after brief moment so class can enter new try
+        setTimeout(() => {
+          if (!state.locked) {
+            state.typedInput = '';
+            updateAnswerSlotDisplay();
+          }
+        }, 650);
+      }
+    }
+
+    // --- 8. Game Flow & Modals ---
+    function launchConfetti() {
+      const colors = ['#fbbf24', '#ef4444', '#10b981', '#38bdf8', '#f472b6', '#ffffff'];
+      for (let i = 0; i < 65; i++) {
+        const piece = document.createElement('div');
+        piece.className = 'confetti-piece';
+        piece.style.left = `${Math.random() * 100}vw`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.animationDelay = `${Math.random() * 0.6}s`;
+        piece.style.width = `${randInt(7, 12)}px`;
+        piece.style.height = `${randInt(7, 12)}px`;
+        document.body.appendChild(piece);
+        setTimeout(() => piece.remove(), 3100);
+      }
+    }
+
+    function showEndCelebration() {
+      playVictoryFanfare();
+      launchConfetti();
+
+      if (state.mode === 'coop') {
+        el.endEmoji.textContent = '🌟🎄🌟';
+        el.endTitle.textContent = 'Der Weihnachtsbaum leuchtet!';
+        el.endSubtitle.textContent =
+          'Fantastisch! Die ganze Klasse hat gemeinsam alle 10 Plusaufgaben gelöst!';
+        el.endStats.textContent = `Geschmückte Kugeln: ${state.coopSolved} / ${state.coopGoal}`;
+      } else {
+        const winner = state.duelScores[0] >= state.duelGoal ? 0 : 1;
+        el.endEmoji.textContent = winner === 0 ? '🏆🦌🛷' : '🏆⛄🛷';
+        el.endTitle.textContent = winner === 0 ? 'Team Rentier gewinnt!' : 'Team Schneemann gewinnt!';
+        el.endSubtitle.textContent =
+          'Was für ein spannendes Schlitten-Rennen! Beide Teams haben super gerechnet.';
+        el.endStats.textContent =
+          `Endstand: 🦌 Team Rentier ${state.duelScores[0]} : ${state.duelScores[1]} Team Schneemann ⛄`;
+      }
+
+      el.endModal.classList.remove('hidden');
+    }
+
+    function startGame(mode) {
+      state.mode = mode;
+      state.coopSolved = 0;
+      state.duelScores = [0, 0];
+      state.duelTurn = 0;
+      state.totalSolved = 0;
+      state.lastKey = '';
+
+      el.levelSelect.value = String(state.level);
+
+      if (mode === 'coop') {
+        el.modeBadge.innerHTML = '<span>Modus: Gemeinsam (Klasse)</span>';
+        el.coopHeader.classList.remove('hidden');
+        el.duelTurnBanner.classList.add('hidden');
+        el.coopVisual.classList.remove('hidden');
+        el.duelVisual.classList.add('hidden');
+        renderTreeOrnaments(false);
+      } else {
+        el.modeBadge.innerHTML = '<span>Modus: Team-Duell (🦌 vs. ⛄)</span>';
+        el.coopHeader.classList.add('hidden');
+        el.duelTurnBanner.classList.remove('hidden');
+        el.coopVisual.classList.add('hidden');
+        el.duelVisual.classList.remove('hidden');
+        updateDuelUI();
+      }
+
+      el.startModal.classList.add('hidden');
+      el.endModal.classList.add('hidden');
+      nextProblem();
+    }
+
+    function syncStartLevelButtons(selectedLevel) {
+      document.querySelectorAll('.start-level-btn').forEach((btn) => {
+        const lvl = Number(btn.dataset.level);
+        if (lvl === selectedLevel) {
+          btn.className =
+            'start-level-btn bg-amber-100 border-2 border-amber-500 text-amber-950 font-bold py-2.5 px-3 rounded-2xl text-sm transition cursor-pointer shadow-sm';
+        } else {
+          btn.className =
+            'start-level-btn bg-slate-100 hover:bg-slate-200 border-2 border-slate-200 text-slate-700 font-bold py-2.5 px-3 rounded-2xl text-sm transition cursor-pointer';
+        }
+      });
+    }
+
+    // --- 9. Event Listeners ---
+    document.querySelectorAll('.start-level-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playClickSound();
+        state.level = Number(btn.dataset.level);
+        el.levelSelect.value = String(state.level);
+        syncStartLevelButtons(state.level);
+      });
+    });
+
+    el.startCoopBtn.addEventListener('click', () => {
+      playClickSound();
+      startGame('coop');
+    });
+
+    el.startDuelBtn.addEventListener('click', () => {
+      playClickSound();
+      startGame('duel');
+    });
+
+    el.levelSelect.addEventListener('change', (e) => {
+      state.level = Number(e.target.value);
+      syncStartLevelButtons(state.level);
+      nextProblem();
+    });
+
+    el.soundBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      el.soundBtn.textContent = state.soundEnabled ? '🔊' : '🔇';
+      if (state.soundEnabled) playClickSound();
+    });
+
+    el.fullscreenBtn.addEventListener('click', () => {
+      try {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen();
+        } else {
+          document.exitFullscreen();
+        }
+      } catch (e) {
+        // Ignore if fullscreen is restricted in iframe
+      }
+    });
+
+    el.menuBtn.addEventListener('click', () => {
+      playClickSound();
+      syncStartLevelButtons(state.level);
+      el.startModal.classList.remove('hidden');
+    });
+
+    el.playAgainBtn.addEventListener('click', () => {
+      playClickSound();
+      startGame(state.mode);
+    });
+
+    el.backToMenuBtn.addEventListener('click', () => {
+      playClickSound();
+      el.endModal.classList.add('hidden');
+      syncStartLevelButtons(state.level);
+      el.startModal.classList.remove('hidden');
+    });
+
+    // Numpad clicks
+    document.querySelectorAll('[data-digit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        handleDigitInput(btn.dataset.digit);
+      });
+    });
+
+    el.numpadBackspace.addEventListener('click', handleBackspace);
+    el.numpadSubmit.addEventListener('click', checkTypedAnswer);
+
+    // Physical Keyboard Support
+    document.addEventListener('keydown', (e) => {
+      if (!el.startModal.classList.contains('hidden') || !el.endModal.classList.contains('hidden')) {
+        return;
+      }
+      if (e.key >= '0' && e.key <= '9') {
+        e.preventDefault();
+        handleDigitInput(e.key);
+      } else if (e.key === 'Backspace' || e.key === 'Delete') {
+        e.preventDefault();
+        handleBackspace();
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        checkTypedAnswer();
+      }
+    });
+
+    // --- 10. Falling Snow Background Canvas ---
+    function initSnow() {
+      const canvas = document.getElementById('snow-canvas');
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      let flakes = [];
+
+      function resize() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      const count = Math.min(75, Math.floor(window.innerWidth / 18));
+      flakes = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.8 + 1.2,
+        speedY: Math.random() * 0.75 + 0.3,
+        drift: Math.random() * 0.5 - 0.25,
+        opacity: Math.random() * 0.55 + 0.25
+      }));
+
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (const f of flakes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+          ctx.fill();
+
+          f.y += f.speedY;
+          f.x += f.drift;
+          if (f.y > canvas.height + 5) {
+            f.y = -5;
+            f.x = Math.random() * canvas.width;
+          }
+          if (f.x > canvas.width + 5) f.x = -5;
+          if (f.x < -5) f.x = canvas.width + 5;
+        }
+        requestAnimationFrame(tick);
+      }
+      tick();
+    }
+
     // Initialize on load
     window.addEventListener('load', () => {
       initSnow();
-      renderTreeOrnaments();
+      renderTreeOrnaments(false);
     });
   </script>
 </body>
